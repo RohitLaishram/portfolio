@@ -1,5 +1,7 @@
 # 02 — Design: Wireframes, Design System, Page Specs
 
+> **Change (2026-11-29):** Code Arena (Bug Hunter, Predict the Output, Logic Sprint) was replaced by an Arena of three retro games: Snake, Stack (falling blocks) and Merge (sliding tiles). Mentions of challenges below are historical; the current design is in [03-architecture.md §7](03-architecture.md#7-arena-architecture).
+
 ## 1. Design concept: "OS vocabulary, website ergonomics"
 
 The OS metaphor appears in **chrome and language**, never in navigation mechanics:

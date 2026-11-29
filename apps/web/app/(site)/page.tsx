@@ -9,6 +9,8 @@ import {
   Timeline,
   Window,
 } from '@/components/primitives';
+import { GameCards } from '@/components/arena/GameCards';
+import { OpenTerminalButton } from '@/components/os/OsButtons';
 import { contentSource } from '@/lib/content';
 import { apps } from '@/lib/nav';
 import { personJsonLd } from '@/lib/seo';
@@ -77,9 +79,7 @@ export default async function HomePage() {
               <ButtonLink href={apps.resume.href} variant="secondary">
                 Resume
               </ButtonLink>
-              <ButtonLink href={apps.contact.href} variant="ghost">
-                contact
-              </ButtonLink>
+              <OpenTerminalButton />
             </div>
           </div>
           <Window path="~/sys/info" flush bodyClassName="p-5" className="bg-bg">
@@ -183,6 +183,16 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="arena-title">
+        <SectionHeader
+          id="arena-title"
+          index="04"
+          title="Arena"
+          action={{ href: apps.arena.href, label: 'Open Arena' }}
+        />
+        <GameCards />
       </section>
 
       <section

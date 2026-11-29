@@ -16,7 +16,6 @@
 | Secrets         | Env vars only, validated at boot; `.env*` gitignored; separate secrets per environment                                                                                                           |
 | Privacy         | No visitor tracking cookies; IPs stored only as salted hashes; contact messages deletable from admin; privacy-friendly analytics (Vercel Analytics or Plausible)                                 |
 | Supply chain    | Lockfile committed; Dependabot / Renovate; `pnpm audit` in CI                                                                                                                                    |
-| Arena           | No code execution; answers excluded from public projections via Prisma `select` (not post-filtering)                                                                                             |
 | Confidentiality | Content review checklist before publishing any case study (no client names, hostnames, schemas, screenshots with data)                                                                           |
 
 ## 2. Testing strategy
@@ -24,9 +23,9 @@
 | Layer             | Tool                                                                              | What                                                                                                                                         | Gate                      |
 | ----------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | Static            | TypeScript strict, ESLint, Prettier                                               | All packages                                                                                                                                 | CI must pass              |
-| Shared            | Vitest                                                                            | Zod schemas, **arena evaluator** (table-driven, edge cases), scoring                                                                         | 100% branch on evaluator  |
-| Content           | Vitest                                                                            | Every project/challenge in `packages/content` validates; challenge integrity rules (03 §7.4)                                                 | CI must pass              |
-| Web unit          | Vitest + Testing Library                                                          | Terminal parser and commands, CommandPalette filtering, ChallengeRunner state machine, Contact form states                                   | ≥ 80% lines on `lib/`     |
+| Shared            | Vitest                                                                            | Zod schemas, formatting helpers                                                                                                              | CI must pass              |
+| Content           | Vitest                                                                            | Every project in `packages/content` validates                                                                                                | CI must pass              |
+| Web unit          | Vitest + Testing Library                                                          | Terminal parser and commands, CommandPalette filtering, Arena game engines (seeded RNG), Contact form states                                 | ≥ 80% lines on `lib/`     |
 | API unit          | Jest                                                                              | Services with mocked repositories (publish rules, reorder, auth/session logic)                                                               | ≥ 80% on services         |
 | API e2e           | Jest + Supertest + **Testcontainers Postgres**                                    | Auth flow, guards (401/403 on every admin route via a route-table test), public projections never contain `answer`, throttling, error format | Must pass                 |
 | E2E               | Playwright                                                                        | J1–J5 journeys (01 §4), desktop + mobile viewports                                                                                           | Must pass on PR           |
@@ -50,11 +49,11 @@
                Cloudflare Turnstile ◀─────────┘   (verify token)
 ```
 
-| Choice                         | Why                                                                                                            | Alternative                              |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| **Vercel** for web             | First-class Next.js ISR/tag revalidation, preview deploys per PR, free tier                                    | Cloudflare Pages (OpenNext), more config |
-| **Railway** for API + Postgres | Always-on container (no free-tier cold starts that would hurt Arena/contact), Postgres in same project, ~$5/mo | Render + Neon (free but sleeps); Fly.io  |
-| Docker for API                 | Reproducible; portable off Railway later                                                                       | Nixpacks auto-build                      |
+| Choice                         | Why                                                                                                               | Alternative                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Vercel** for web             | First-class Next.js ISR/tag revalidation, preview deploys per PR, free tier                                       | Cloudflare Pages (OpenNext), more config |
+| **Railway** for API + Postgres | Always-on container (no free-tier cold starts that would hurt the contact form), Postgres in same project, ~$5/mo | Render + Neon (free but sleeps); Fly.io  |
+| Docker for API                 | Reproducible; portable off Railway later                                                                          | Nixpacks auto-build                      |
 
 Environments: **local** (docker-compose Postgres, `.env.local`) → **preview** (Vercel preview + Railway PR environment or shared staging DB) → **production**.
 Release: merge to `main` → Actions runs `prisma migrate deploy` against prod and then Railway deploys the API → Vercel deploys web. Migrations must stay backward-compatible for one release (expand → migrate → contract).
@@ -83,25 +82,25 @@ Complexity scale: **S** (≤ 2 days) · **M** (3–5 days) · **L** (1–2 weeks
 - **Dependencies:** answers to README questions A–D (at minimum Q5–Q8, Q14–Q16). Case studies with unanswered questions ship with those sections omitted.
 - **Acceptance:** the 30-second test passes on desktop and a 390px viewport; every claim traces to the resume (content review checklist); Lighthouse ≥ 95 mobile on Home and a case study; journeys J1, J2 and J4 pass in Playwright.
 
-### Phase 3 — Terminal & Code Arena · **L**
+### Phase 3 — Terminal & Arena · **L**
 
-- **Scope:** Terminal (overlay + page), CommandPalette, Arena hub, Bug Hunter, Predict the Output, Home teaser.
-- **Tasks:** terminal parser/registry + tests; cmdk palette + search index; `evaluate()` in shared + 100% branch tests; ChallengeRunner state machine; server action evaluation; localStorage progress (versioned, try/catch); write and verify 30 challenges.
+- **Scope:** Terminal (overlay + page), CommandPalette, Arena hub with three retro games (Snake, Stack, Merge), Home Arena section.
+- **Tasks:** terminal parser/registry + tests; palette + search index; pure game engines with seeded-RNG unit tests; canvas/DOM renderers; keyboard, swipe and on-screen controls; local best scores (versioned, try/catch).
 - **Dependencies:** Phase 1 primitives; Phase 2 content index.
-- **Acceptance:** all terminal commands return real data; answers absent from client bundle (verified by grepping the build output in CI); Arena fully keyboard-operable; J3 passes; reduced-motion respected.
-- **3b (optional, S–M):** Logic Sprint.
+- **Acceptance:** all terminal commands return real data; every game playable by keyboard and touch; axe clean on all Arena routes; Lighthouse ≥ 95 on game pages; reduced-motion respected.
+- **Change (2026-11-29):** originally Code Arena (Bug Hunter, Predict the Output, 30 challenges). Replaced by the games at the owner's request.
 
 ### Phase 4 — NestJS API & PostgreSQL · **L**
 
-- **Scope:** API with public read endpoints, contact, arena attempts; DB seeded from `packages/content`.
+- **Scope:** API with public read endpoints and contact; DB seeded from `packages/content`.
 - **Tasks:** Nest scaffold; config validation; Prisma schema + initial migration; seed script; public modules; exception filter, pino, throttler, helmet; Swagger; contact via Resend + Turnstile; `ApiSource` in web with fetch tags; Railway deploy; Testcontainers e2e.
 - **Dependencies:** Phase 2–3 schemas stable; hosting decision (Q19); email provider (Q20).
-- **Acceptance:** switching `CONTENT_SOURCE=api` produces identical pages (Playwright snapshot diff); public responses never include `answer`; error format consistent; Swagger accurate; site still renders with the API stopped (ISR).
+- **Acceptance:** switching `CONTENT_SOURCE=api` produces identical pages (Playwright snapshot diff); error format consistent; Swagger accurate; site still renders with the API stopped (ISR).
 
 ### Phase 5 — Admin dashboard · **L**
 
 - **Scope:** auth + CRUD UI for all content + messages inbox + revalidation.
-- **Tasks:** auth module (Argon2, sessions, throttling, optional TOTP); guards; admin controllers; audit log; revalidation webhook (HMAC); admin layout + forms with shared zod resolvers; drag reorder; Markdown preview; arena editor with visitor preview; SVG sanitization.
+- **Tasks:** auth module (Argon2, sessions, throttling, optional TOTP); guards; admin controllers; audit log; revalidation webhook (HMAC); admin layout + forms with shared zod resolvers; drag reorder; Markdown preview; SVG sanitization.
 - **Dependencies:** Phase 4.
 - **Acceptance:** every admin route returns 401 without a session (route-table test); an edit to a project is live on the public site within 60 s without a redeploy; validation errors appear inline; J5 passes.
 

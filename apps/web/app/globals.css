@@ -105,6 +105,21 @@
       opacity: 0;
     }
   }
+
+  /* Arena: Merge tiles appearing and combining. */
+  --animate-tile-pop: tile-pop 160ms var(--ease-os) both;
+  @keyframes tile-pop {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+  }
+  --animate-tile-merge: tile-merge 180ms var(--ease-os);
+  @keyframes tile-merge {
+    50% {
+      transform: scale(1.12);
+    }
+  }
 }
 
 @layer base {

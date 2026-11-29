@@ -11,3 +11,7 @@ export const PublishStatus = z.enum(['DRAFT', 'PUBLISHED']);
 export type PublishStatus = z.infer<typeof PublishStatus>;
 
 export const NonEmpty = z.string().trim().min(1);
+
+/** Languages the site can syntax-highlight in case-study code blocks. */
+export const CodeLanguage = z.enum(['CSHARP', 'JAVASCRIPT', 'TYPESCRIPT', 'PYTHON']);
+export type CodeLanguage = z.infer<typeof CodeLanguage>;

@@ -15,6 +15,11 @@ const routes = [
   '/skills',
   '/resume',
   '/contact',
+  '/arena',
+  '/arena/snake',
+  '/arena/stack',
+  '/arena/merge',
+  '/terminal',
   '/this-does-not-exist',
 ];
 

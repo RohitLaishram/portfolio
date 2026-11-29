@@ -5,7 +5,7 @@ import {
   House,
   LayoutGrid,
   SquareTerminal,
-  Swords,
+  Gamepad2,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -18,7 +18,7 @@ import { apps, isActivePath, moreLinks } from '@/lib/nav';
 const dockItems: { href: string; label: string; icon: LucideIcon }[] = [
   { href: apps.home.href, label: 'Home', icon: House },
   { href: apps.projects.href, label: 'Projects', icon: FolderGit2 },
-  { href: apps.arena.href, label: 'Arena', icon: Swords },
+  { href: apps.arena.href, label: 'Arena', icon: Gamepad2 },
   { href: apps.terminal.href, label: 'Terminal', icon: SquareTerminal },
 ];
 

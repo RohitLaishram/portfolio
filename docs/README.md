@@ -1,6 +1,6 @@
 # Developer OS — Planning Docs
 
-Status: **Phase 2 complete (2026-11-29). Phase 3 (Terminal + Code Arena) awaits approval.**
+Status: **Phase 3 complete (2026-11-29); Arena changed from code challenges to retro games (Snake, Stack, Merge) the same day. Phase 4 (NestJS API + PostgreSQL) awaits approval; it needs Q19 (hosting) and Q20 (email provider).**
 Source of truth: [`resume (1).pdf`](<resume (1).pdf>) in this folder (latest version: MCP Forge replaces CAFE, Synthetix removed, OCI-only certification).
 
 | #   | Document                                 | Covers (master-prompt §11 items)                                       |

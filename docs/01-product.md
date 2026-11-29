@@ -1,5 +1,7 @@
 # 01 — Product: PRD, Positioning, Sitemap, Journeys
 
+> **Change (2026-11-29):** Code Arena (Bug Hunter, Predict the Output, Logic Sprint) was replaced by an Arena of three retro games: Snake, Stack (falling blocks) and Merge (sliding tiles). Mentions of challenges below are historical; the current design is in [03-architecture.md §7](03-architecture.md#7-arena-architecture).
+
 ## 1. Product Requirements Document
 
 ### 1.1 Problem

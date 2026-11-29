@@ -1,4 +1,4 @@
-# 03 — Architecture: Frontend, Backend, Database, API, Code Arena
+# 03 — Architecture: Frontend, Backend, Database, API, Arena
 
 ## 0. Key decisions
 
@@ -10,7 +10,7 @@
 | Rendering              | Next.js App Router, **static + ISR with tag revalidation**                                                                                                | Portfolio content changes rarely: serve static HTML from CDN for speed/SEO, and have admin saves trigger `revalidateTag`. Site stays up if the API sleeps.            | Must wire revalidation webhook                                                     |
 | Admin location         | Route group `apps/web/app/(admin)` in the same Next app                                                                                                   | Reuses design system and auth-aware fetch. No third app to deploy.                                                                                                    | Admin code lives beside public code (split by route group + `server-only` imports) |
 | Auth                   | **Opaque session token** (random 256-bit, stored hashed in Postgres) in an `HttpOnly; Secure; SameSite=Strict` cookie. Argon2id passwords. Optional TOTP. | Single admin: server sessions are simpler than JWT + refresh rotation, and instantly revocable.                                                                       | One DB lookup per admin request (negligible)                                       |
-| Arena evaluation       | **Server-side**: answers never sent to the browser                                                                                                        | Prevents trivial answer-peeking, and it's a nice showcase of a safe evaluation design                                                                                 | Needs an API call per submission (cheap, rate-limited)                             |
+| Arena games            | **Client-only**: game logic and best scores live in the browser                                                                                           | Nothing to protect server-side; games work offline and add no API load                                                                                                | Best scores are per-browser (no leaderboard)                                       |
 | Microservices          | **None**: one Nest app (modular monolith)                                                                                                                 | No independent scaling or team boundaries justify them                                                                                                                | —                                                                                  |
 
 ### What I'm pushing back on
@@ -30,7 +30,7 @@ developer-os/
 │  └─ api/                       NestJS 11 — REST API
 ├─ packages/
 │  ├─ shared/                    zod schemas, inferred types, enums, constants
-│  ├─ content/                   typed seed content (profile, projects, challenges…)
+│  ├─ content/                   typed seed content (profile, projects, skills…)
 │  ├─ ui/                        (optional, only if admin & public diverge) — start inside web
 │  └─ config/                    eslint, tsconfig, prettier, tailwind preset
 ├─ docs/
@@ -53,7 +53,7 @@ app/
     projects/page.tsx
     projects/[slug]/page.tsx   generateStaticParams + generateMetadata
     arena/page.tsx
-    arena/[mode]/page.tsx
+    arena/[game]/page.tsx      snake | stack | merge (static)
   (admin)/admin/
     login/page.tsx
     (protected)/layout.tsx     session check (server) → redirect
@@ -63,12 +63,12 @@ app/
 components/
   chrome/    Menubar, Dock, StatusBar, CommandPalette, TerminalOverlay
   primitives/ Window, AppCard, Tag, Button, MetaList, CodeBlock, Timeline…
-  sections/  HomeHero, FeaturedWork, StackGrid, ArenaTeaser…
-  arena/     ChallengeRunner, BugHunterCode, OutputChoices, ScoreSummary
+  sections/  HomeHero, FeaturedWork, StackGrid…
+  arena/     GameShell, GameCards, SnakeGame, StackGame, MergeGame, hooks
   terminal/  Terminal, useTerminal
 lib/
   content/   ContentSource interface + StaticSource (Phase 1–3) + ApiSource (Phase 4+)
-  arena/     progress store (localStorage), scoring
+  arena/     pure game engines (snake, stack, merge), seeded RNG, best-score store
   terminal/  parser, command registry
   seo/       metadata + JSON-LD builders
 middleware.ts                  /admin/* cookie presence check (real check happens server-side)
@@ -95,7 +95,7 @@ Pages import `content` from `lib/content`, and an env var selects the implementa
 ### Client vs server components
 
 - Server components by default (all content pages).
-- Client components only for: Terminal, CommandPalette, ArenaRunner, Contact form, Dock active state, admin forms.
+- Client components only for: Terminal, CommandPalette, Arena games, Contact form, Dock active state, admin forms.
 - Shiki highlighting runs on the **server** (RSC). No highlighter JS ships to the browser.
 - Terminal/palette data: a small JSON index (`/search-index.json`, built at build/revalidate time) loaded lazily on first open.
 
@@ -103,7 +103,7 @@ Pages import `content` from `lib/content`, and an env var selects the implementa
 
 `tailwindcss` v4, `cmdk`, `lucide-react`, `shiki`, `react-hook-form` + `@hookform/resolvers/zod`, `zod`. Admin adds `@dnd-kit/sortable`. Nothing else without a reason.
 
-> **Phase 2 change:** Motion (Framer Motion) was removed. Its only use was the menubar underline, it added ~30 KB of unused JS on Home, and a CSS transition does the same job. It comes back only if Code Arena needs something CSS can't do.
+> **Phase 2 change:** Motion (Framer Motion) was removed. Its only use was the menubar underline, it added ~30 KB of unused JS on Home, and a CSS transition does the same job. It comes back only if something needs what CSS can't do.
 
 ---
 
@@ -131,7 +131,6 @@ src/
     skills/        groups + skills, admin CRUD
     certifications/
     contact/       public POST (throttled), admin list/update
-    arena/         public list/get/attempt/reveal, admin CRUD
     revalidation/  calls web /api/revalidate with tags after admin writes
     health/        /health (terminus: db ping)
 ```
@@ -171,10 +170,6 @@ enum Role            { OWNER EDITOR }
 enum PublishStatus   { DRAFT PUBLISHED }
 enum ProjectKind     { WORK PERSONAL }
 enum SkillLevel      { PRODUCTION PROJECT FAMILIAR }
-enum ChallengeType   { BUG_HUNTER PREDICT_OUTPUT LOGIC_SPRINT }
-enum Difficulty      { BEGINNER INTERMEDIATE ADVANCED }
-enum CodeLanguage    { CSHARP JAVASCRIPT TYPESCRIPT PYTHON }
-enum AnswerFormat    { LINE_SELECT SINGLE_CHOICE EXACT_TEXT }
 enum MessageStatus   { NEW READ ARCHIVED SPAM }
 
 model AdminUser {
@@ -320,28 +315,6 @@ model Education {
   showGrade   Boolean  @default(false)
 }
 
-model Challenge {
-  id           String        @id @default(cuid())
-  slug         String        @unique
-  type         ChallengeType
-  difficulty   Difficulty
-  language     CodeLanguage
-  title        String
-  prompt       String
-  code         String
-  answerFormat AnswerFormat
-  options      Json?         // [{id:"a", label:"[1, NaN, NaN]"}] for SINGLE_CHOICE
-  answer       Json          // {lines:[3]} | {optionId:"b"} | {text:"333", normalize:"trim"}
-                             // NEVER selected in public queries
-  hints        String[]
-  explanation  String
-  tags         String[]
-  homepage     Boolean       @default(false)
-  status       PublishStatus @default(DRAFT)
-  order        Int
-  @@index([type, difficulty, status, order])
-}
-
 model ContactMessage {
   id        String        @id @default(cuid())
   name      String
@@ -367,7 +340,7 @@ model AuditLog {
 Notes:
 
 - `Project.sections` is JSON because case-study sections vary per project and are always read and written as a whole. Zod enforces its shape on both sides. Everything we filter or sort by is a real column.
-- Arena attempts are **not** stored per visitor (no accounts, no PII). Aggregate counters can be added later if wanted.
+- Arena games store nothing server-side; best scores stay in the visitor's browser.
 
 ---
 
@@ -390,33 +363,29 @@ Lists are small and unpaginated, except admin messages (`?cursor=&limit=20`). Pu
 
 ### Public (no auth)
 
-| Method | Path                                     | Notes                                                                            |
-| ------ | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| GET    | `/v1/profile`                            | Profile + social links                                                           |
-| GET    | `/v1/experience`                         | Organizations → positions → project summaries                                    |
-| GET    | `/v1/projects?featured=true&kind=WORK`   | Published summaries                                                              |
-| GET    | `/v1/projects/:slug`                     | Full case study; 404 if draft                                                    |
-| GET    | `/v1/skills`                             | Groups → skills → project slugs                                                  |
-| GET    | `/v1/certifications`                     |                                                                                  |
-| GET    | `/v1/arena/challenges?type=&difficulty=` | Published, **without `answer`/`explanation`**                                    |
-| GET    | `/v1/arena/challenges/:slug`             | Same projection                                                                  |
-| POST   | `/v1/arena/challenges/:slug/attempts`    | Body `{ answer }` → `{ correct, explanation, correctAnswer }`. Throttled.        |
-| POST   | `/v1/arena/challenges/:slug/reveal`      | → `{ explanation, correctAnswer }`                                               |
-| POST   | `/v1/contact`                            | Body `{ name, email, reason, message, turnstileToken, website(honeypot) }` → 202 |
-| GET    | `/v1/health`                             | Liveness + DB ping                                                               |
+| Method | Path                                   | Notes                                                                            |
+| ------ | -------------------------------------- | -------------------------------------------------------------------------------- |
+| GET    | `/v1/profile`                          | Profile + social links                                                           |
+| GET    | `/v1/experience`                       | Organizations → positions → project summaries                                    |
+| GET    | `/v1/projects?featured=true&kind=WORK` | Published summaries                                                              |
+| GET    | `/v1/projects/:slug`                   | Full case study; 404 if draft                                                    |
+| GET    | `/v1/skills`                           | Groups → skills → project slugs                                                  |
+| GET    | `/v1/certifications`                   |                                                                                  |
+| POST   | `/v1/contact`                          | Body `{ name, email, reason, message, turnstileToken, website(honeypot) }` → 202 |
+| GET    | `/v1/health`                           | Liveness + DB ping                                                               |
 
 ### Admin (session cookie; `OWNER` unless noted)
 
-| Method           | Path                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| POST             | `/v1/auth/login` → sets cookie · `/v1/auth/logout` · GET `/v1/auth/me`                                 |
-| GET/PUT          | `/v1/admin/profile`                                                                                    |
-| GET/POST         | `/v1/admin/{organizations,positions,projects,skill-groups,skills,certifications,education,challenges}` |
-| GET/PATCH/DELETE | `/v1/admin/{resource}/:id`                                                                             |
-| PATCH            | `/v1/admin/{resource}/reorder` body `{ ids: string[] }`                                                |
-| POST             | `/v1/admin/projects/:id/publish` · `/unpublish` (same for challenges)                                  |
-| GET              | `/v1/admin/messages?status=NEW&cursor=` · PATCH `/v1/admin/messages/:id` `{status}`                    |
-| POST             | `/v1/admin/revalidate` `{ tags? }` (manual "refresh site" button)                                      |
+| Method           | Path                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| POST             | `/v1/auth/login` → sets cookie · `/v1/auth/logout` · GET `/v1/auth/me`                      |
+| GET/PUT          | `/v1/admin/profile`                                                                         |
+| GET/POST         | `/v1/admin/{organizations,positions,projects,skill-groups,skills,certifications,education}` |
+| GET/PATCH/DELETE | `/v1/admin/{resource}/:id`                                                                  |
+| PATCH            | `/v1/admin/{resource}/reorder` body `{ ids: string[] }`                                     |
+| POST             | `/v1/admin/projects/:id/publish` · `/unpublish`                                             |
+| GET              | `/v1/admin/messages?status=NEW&cursor=` · PATCH `/v1/admin/messages/:id` `{status}`         |
+| POST             | `/v1/admin/revalidate` `{ tags? }` (manual "refresh site" button)                           |
 
 CSRF: `SameSite=Strict` cookie + required `X-Requested-With` header on mutating admin requests + Origin check.
 
@@ -437,7 +406,7 @@ CSRF: `SameSite=Strict` cookie + required `X-Requested-With` header on mutating 
 | `skills [group]`                 | Grouped skills                                                         |
 | `contact`                        | Email/GitHub/LinkedIn links + "open contact form"                      |
 | `resume`                         | Download link                                                          |
-| `arena`                          | Opens Code Arena                                                       |
+| `arena` · `play <game>`          | Opens the Arena · starts snake, stack or merge                         |
 | `ls`, `cd <app>`, `cat about.md` | Aliases that map to the above (light OS flavour)                       |
 | `theme`                          | "Only one theme: dark. It's a feature."                                |
 | `sudo hire rohit`                | Easter egg → contact                                                   |
@@ -446,54 +415,33 @@ CSRF: `SameSite=Strict` cookie + required `X-Requested-With` header on mutating 
 
 ---
 
-## 7. Code Arena architecture
+### 6.1 As built (Phase 3)
 
-### 7.1 Challenge model
+- Terminal and palette data come from `/os-index.json`, a static route built from `ContentSource` at build time. The overlay and palette are code-split and fetch it on first open, so neither the content package nor zod ships to the browser.
+- The command palette is a hand-rolled ARIA combobox inside a native `<dialog>` instead of `cmdk`, which saves a dependency and its Radix tree.
+- `` ` `` toggles the overlay (ignored while typing in a field), and ⌘K / Ctrl+K toggles the palette.
 
-Fields come from the `Challenge` table (§4). Three answer formats cover all modes:
+## 7. Arena architecture
 
-| Mode                          | Format                                  | Evaluation                                                                         |
-| ----------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
-| Bug Hunter                    | `LINE_SELECT`                           | Selected line set equals answer line set (multi-line bugs allowed)                 |
-| Predict the Output            | `SINGLE_CHOICE` (beginner/intermediate) | optionId equality                                                                  |
-| Predict the Output (advanced) | `EXACT_TEXT`                            | Normalize (trim, collapse whitespace, normalize line endings), then strict compare |
-| Logic Sprint (later)          | `SINGLE_CHOICE` / `EXACT_TEXT`          | same                                                                               |
+> **Change (2026-11-29):** the Code Arena challenges (Bug Hunter, Predict the Output) were replaced by three retro games at the owner's request. The challenge content, answer-checking server action, `Challenge` table, `/v1/arena` endpoints and the CI answer-leak check were removed.
 
-**No code execution anywhere**: every answer is predefined, and evaluation is pure comparison. The evaluator is a pure function in `packages/shared` (`evaluate(answerSpec, submission): boolean`) with exhaustive unit tests.
+**Games.** Snake, Stack (falling blocks: seven four-cell shapes, 7-bag randomiser, ghost piece, wall kicks, level-based gravity) and Merge (4×4 sliding tiles, target 2048, play continues past it). Names and visuals are original and use the site's design tokens.
 
-### 7.2 Flow
+**Structure.**
 
 ```
-/arena/[mode]?level=…  (server component)
-   → content.getChallenges({type, difficulty})   // public projection, no answers
-   → <ChallengeRunner challenges=…>              // client
-        submit → POST /attempts (Phase 4+)
-                 server action evaluating packages/content (Phase 3, server-only import)
-        → { correct, explanation, correctAnswer }
-   → progress saved to localStorage: { [slug]: { solved, hintsUsed, ts } }, version-keyed
+lib/arena/games.ts      catalog (slug, title, blurb, controls); used by hub, pages, terminal, palette
+lib/arena/rng.ts        Rng type, seeded mulberry32 (tests and SSR), directions
+lib/arena/snake.ts      initSnake · turn (buffered, no reversal) · step · tickMs
+lib/arena/stack.ts      initStack · shift · rotate · softDrop · hardDrop · tick · landingY · gravityMs
+lib/arena/merge.ts      initMerge · slide · move · canMove (stable tile ids for slide animation)
+lib/arena/scores.ts     best score per game in localStorage (versioned key, try/catch, useSyncExternalStore)
+components/arena/       GameShell (frame, stats, overlay, controls), GameCards, one component per game
+app/(site)/arena/[game] static pages via generateStaticParams, dynamicParams = false
 ```
 
-Phase 3 uses a **Next server action** with a `server-only` import of the content package, so answers never reach the client bundle even before the API exists.
-
-### 7.3 Scoring
-
-- Correct with no hints = 1.0; each hint −0.5 (min 0.25 if correct); revealed = 0; wrong attempt allowed once more at −0.25.
-- Level complete = all challenges answered. Summary shows score / max, accuracy and hints used.
-
-### 7.4 Content plan (v1)
-
-Bug Hunter and Predict the Output, each with 3 levels × 5 challenges = **30 challenges**, mixing C#, JavaScript and TypeScript, written to echo your real work (async pitfalls, closures, LINQ deferred execution, null handling, auth checks, off-by-one in pagination).
-
-Verified samples:
-
-1. **Predict (JS, beginner):** `console.log([1,2,3].map(parseInt))` → `[1, NaN, NaN]`. `map` passes `(value, index)`, so the calls are `parseInt(2, 1)` → NaN (invalid radix) and `parseInt(3, 2)` → NaN (3 isn't a binary digit).
-2. **Predict (C#, intermediate):**
-   ```csharp
-   var actions = new List<Action>();
-   for (int i = 0; i < 3; i++) actions.Add(() => Console.Write(i));
-   foreach (var a in actions) a();
-   ```
-   → `333`. The lambdas capture the single `for` variable `i`, which is 3 when they run. (Since C# 5, `foreach` gives a fresh variable per iteration, but `for` doesn't.)
-3. **Bug Hunter (TS, intermediate):** `ids.forEach(async id => { sum += await getPrice(id) }); return sum;` → bug on the `forEach` line. Promises are ignored and the function returns 0. Fix: `for…of` or `Promise.all`.
-
-Each challenge passes a content test: valid schema, ≥ 1 hint, explanation ≥ 40 chars, answer lines exist in the code, the correct option is among the options.
+- Engines are **pure functions** that take an `Rng`, so tests are deterministic (27 unit tests). The UI only renders state and forwards input.
+- The first board uses a fixed seed so server and client render the same markup (no hydration mismatch, CLS 0). New games use `Math.random`.
+- Snake and Stack draw on `<canvas>` (DPR-aware, colours read from CSS tokens). Merge uses the DOM, so tiles slide with CSS transforms; `prefers-reduced-motion` disables the animations.
+- Input: page-level keys (ignored inside inputs and dialogs such as the terminal and palette), swipe via pointer events, and on-screen pads on coarse pointers. Games auto-pause when the tab is hidden or loses focus.
+- Accessibility: boards have text alternatives (Merge lists every row), and an `aria-live` region announces start, pause, level-ups and game over.
