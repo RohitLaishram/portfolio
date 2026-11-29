@@ -1,0 +1,4 @@
+{
+  "extends": "@dev-os/config/tsconfig/library.json",
+  "include": ["src"]
+}
