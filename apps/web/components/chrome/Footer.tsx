@@ -11,7 +11,7 @@ const columns = [
 
 export function Footer({ profile }: { profile: Profile }) {
   return (
-    <footer className="mt-24 border-t border-line pb-[calc(var(--dock-height)+env(safe-area-inset-bottom))] lg:pb-0">
+    <footer className="mt-24 border-t border-line pb-[calc(var(--dock-height)+env(safe-area-inset-bottom))] lg:pb-0 print:hidden">
       <div className="mx-auto grid w-full max-w-[1200px] gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
           <p className="text-body font-medium">{profile.name}</p>

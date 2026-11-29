@@ -19,3 +19,8 @@ export const SkillGroup = z.object({
   skills: z.array(Skill).min(1),
 });
 export type SkillGroup = z.infer<typeof SkillGroup>;
+
+/** Authoring shape: level is optional and derived from project usage when omitted. */
+export type SkillGroupInput = Omit<SkillGroup, 'skills'> & {
+  skills: { name: string; level?: SkillLevel }[];
+};

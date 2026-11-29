@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { buttonClasses } from '@/components/primitives/Button';
@@ -12,7 +11,7 @@ export function Menubar() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-6 px-4 sm:px-6 lg:px-8">
         <Logo />
         <nav aria-label="Main" className="ml-auto hidden lg:block">
@@ -31,13 +30,13 @@ export function Menubar() {
                   >
                     {link.label}
                   </Link>
-                  {active ? (
-                    <motion.span
-                      layoutId="menubar-active"
-                      className="absolute inset-x-3 -bottom-[11px] h-px bg-accent"
-                      transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-                    />
-                  ) : null}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute inset-x-3 -bottom-[11px] h-px bg-accent transition-opacity duration-200 ease-os',
+                      active ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
                 </li>
               );
             })}

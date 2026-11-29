@@ -13,3 +13,5 @@ next-env.d.ts
 
 # Personal documents (contain phone/email) — keep out of history
 docs/*.pdf
+test-results
+playwright-report

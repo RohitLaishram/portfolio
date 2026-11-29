@@ -32,7 +32,7 @@ The OS metaphor appears in **chrome and language**, never in navigation mechanic
   --border-strong: #33393d; /* hover / focus-within */
   --text: #e7e9ea; /* primary  ~15.8:1 on bg */
   --text-muted: #a0a6ab; /* secondary ~7.6:1 */
-  --text-faint: #6e757a; /* meta, placeholders ~4.1:1 — large/mono meta only */
+  --text-faint: #838a90; /* meta, placeholders — ≥4.5:1 on every surface (raised from #6e757a in Phase 2) */
   --accent: #b5f23d; /* lime — links, active, focus, primary button */
   --accent-hover: #c7f76a;
   --accent-ink: #0b0c0d; /* text on accent */

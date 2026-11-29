@@ -101,7 +101,9 @@ Pages import `content` from `lib/content`, and an env var selects the implementa
 
 ### Libraries (kept minimal)
 
-`tailwindcss` v4, `motion` (Framer Motion), `cmdk`, `lucide-react`, `shiki`, `react-hook-form` + `@hookform/resolvers/zod`, `zod`. Admin adds `@dnd-kit/sortable`. Nothing else without a reason.
+`tailwindcss` v4, `cmdk`, `lucide-react`, `shiki`, `react-hook-form` + `@hookform/resolvers/zod`, `zod`. Admin adds `@dnd-kit/sortable`. Nothing else without a reason.
+
+> **Phase 2 change:** Motion (Framer Motion) was removed. Its only use was the menubar underline, it added ~30 KB of unused JS on Home, and a CSS transition does the same job. It comes back only if Code Arena needs something CSS can't do.
 
 ---
 

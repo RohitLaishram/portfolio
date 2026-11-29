@@ -8,7 +8,7 @@ Planning docs live in [`docs/`](docs/README.md).
 
 | Layer         | Choice                                                                    |
 | ------------- | ------------------------------------------------------------------------- |
-| Web           | Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Motion · Shiki   |
+| Web           | Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Shiki            |
 | Contracts     | Zod schemas in `packages/shared`, shared by web, content and (later) API  |
 | Content       | Typed, validated seed data in `packages/content` (from the resume)        |
 | API (Phase 4) | NestJS · Prisma · PostgreSQL                                              |

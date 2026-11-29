@@ -7,3 +7,5 @@ export { SectionHeader } from './SectionHeader';
 export { Tag, TagList } from './Tag';
 export { Timeline, type TimelineItem } from './Timeline';
 export { Window } from './Window';
+export { PageHeader } from './PageHeader';
+export { JsonLd } from './JsonLd';

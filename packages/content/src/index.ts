@@ -6,12 +6,33 @@ import {
   Profile,
   Project,
   SkillGroup,
+  type SkillLevel,
 } from '@dev-os/shared';
 import { z } from 'zod';
+import { caseStudies } from './case-studies';
 import { certifications, education, organizations, positions } from './experience';
 import { profile } from './profile';
 import { projects } from './projects';
 import { skillGroups } from './skills';
+
+type ProjectLike = { kind: string; positionId: string | null; stack: string[] };
+
+/**
+ * PRODUCTION: used in a full-time work project · PROJECT: internship or personal
+ * project · FAMILIAR: listed on the resume without a project.
+ */
+export function deriveSkillLevel(
+  skill: string,
+  projectList: ProjectLike[],
+  fullTimePositionIds: Set<string>,
+): SkillLevel {
+  const using = projectList.filter((p) => p.stack.includes(skill));
+  if (using.some((p) => p.positionId && fullTimePositionIds.has(p.positionId))) return 'PRODUCTION';
+  if (using.length > 0) return 'PROJECT';
+  return 'FAMILIAR';
+}
+
+const fullTime = new Set(positions.filter((p) => p.type === 'FULL_TIME').map((p) => p.id));
 
 export const ContentBundle = z
   .object({
@@ -24,6 +45,10 @@ export const ContentBundle = z
     certifications: z.array(Certification),
   })
   .superRefine((c, ctx) => {
+    for (const slug of Object.keys(caseStudies)) {
+      if (!c.projects.some((p) => p.slug === slug))
+        ctx.addIssue({ code: 'custom', message: `Case study "${slug}" has no matching project` });
+    }
     const orgIds = new Set(c.organizations.map((o) => o.id));
     const positionIds = new Set(c.positions.map((p) => p.id));
     const skillNames = new Set(c.skillGroups.flatMap((g) => g.skills.map((s) => s.name)));
@@ -68,8 +93,14 @@ export const content: ContentBundle = ContentBundle.parse({
   profile,
   organizations,
   positions,
-  projects,
-  skillGroups,
+  projects: projects.map((p) => ({ ...p, sections: caseStudies[p.slug] ?? p.sections ?? {} })),
+  skillGroups: skillGroups.map((g) => ({
+    ...g,
+    skills: g.skills.map((sk) => ({
+      name: sk.name,
+      level: sk.level ?? deriveSkillLevel(sk.name, projects, fullTime),
+    })),
+  })),
   education,
   certifications,
 });

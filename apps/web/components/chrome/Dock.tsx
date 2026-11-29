@@ -44,7 +44,7 @@ export function Dock() {
     <>
       <nav
         aria-label="Dock"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden print:hidden"
       >
         <ul className="mx-auto flex h-[var(--dock-height)] max-w-md items-stretch px-2">
           {dockItems.map(({ href, label, icon: Icon }) => {
